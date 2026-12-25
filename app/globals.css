@@ -1,0 +1,21 @@
+:root {
+  --ink: #0b1526; --ink-2: #44506a; --line: #d9dfe9; --ground: #f4f6fa; --paper: #ffffff;
+  --cobalt: #1f4bff; --cobalt-ink: #1638c9; --mango: #ffb000; --mint: #17a673; --rose: #d93a52;
+  --night: #0b1526; --night-2: #121f35; --night-3: #1b2b47; --night-line: #2a3c5c; --night-text: #e8edf7; --night-dim: #9fb0cc;
+  --r: 10px; --r-lg: 18px;
+  --head: 'Bricolage Grotesque Variable', system-ui, sans-serif; --body: 'Instrument Sans Variable', system-ui, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 400 17px/1.55 var(--body); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { font-family: var(--head); font-weight: 700; line-height: 1.06; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+p { margin: 0; text-wrap: pretty; } a { color: inherit; } img, video, canvas { max-width: 100%; display: block; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--cobalt); outline-offset: 2px; border-radius: 6px; }
+.logo { display: inline-flex; align-items: center; gap: 9px; font: 700 22px/1 var(--head); letter-spacing: -0.03em; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 20px; border: 0; border-radius: var(--r); background: var(--cobalt); color: #fff; font: 600 16px/1 var(--body); text-decoration: none; cursor: pointer; transition: background .15s, transform .1s; }
+.btn:hover { background: var(--cobalt-ink); } .btn:active { transform: translateY(1px); } .btn[disabled] { opacity: .5; cursor: not-allowed; }
+.btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); } .btn.ghost:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.btn.mango { background: var(--mango); color: var(--ink); } .btn.mango:hover { background: #ffc136; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
