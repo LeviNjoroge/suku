@@ -11,6 +11,9 @@ export class Masker {
   start(): Promise<boolean> {
     return (this.ready ??= (async () => {
       try {
+        // the library opens an alert box when WebGL is missing, so check before loading it
+        const gl = document.createElement('canvas').getContext('webgl2') ?? document.createElement('canvas').getContext('webgl'); if (!gl) throw new Error('mask');
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
         await load(); if (!window.SelfieSegmentation) throw new Error('mask');
         const s = new window.SelfieSegmentation({ locateFile: (f) => `/vendor/seg/${f}` });
         s.setOptions({ modelSelection: 0, selfieMode: false });
