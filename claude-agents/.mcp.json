@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "suku": { "type": "http", "url": "${SUKU_URL}/api/mcp" }
+  }
+}

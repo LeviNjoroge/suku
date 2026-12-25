@@ -77,10 +77,12 @@ function headAt(q: Cache, src: string, t: number, read: () => Head | null): Head
 function grade(c: Ctx, W: number, H: number, id: string, amt: number) {
   const a = clamp(amt); if (!a || id === 'none') return;
   const on = (m: GlobalCompositeOperation, f: string, k: number) => { c.globalCompositeOperation = m; c.globalAlpha = k * a; c.fillStyle = f; c.fillRect(0, 0, W, H); };
+  // the picture blended with itself: more contrast and colour without amplifying compression noise
+  const self = (k: number) => { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'soft-light'; c.globalAlpha = k * a; c.drawImage(c.canvas, 0, 0); c.restore(); };
   c.save();
   if (id === 'warm') { on('soft-light', '#FFA24A', 0.42); on('multiply', '#FFF1DC', 0.6); }
   else if (id === 'cool') { on('soft-light', '#3F86FF', 0.36); on('multiply', '#E6F0FF', 0.6); }
-  else if (id === 'punch') { on('saturation', '#FF2A00', 0.22); on('overlay', '#8A8A8A', 0.5); on('soft-light', '#FFFFFF', 0.12); }
+  else if (id === 'punch') { self(0.6); on('soft-light', '#FFFFFF', 0.14); }
   else if (id === 'mono') { on('saturation', '#808080', 1); on('overlay', '#7C7C7C', 0.45); }
   else if (id === 'film') { on('soft-light', '#E8B27A', 0.34); on('lighten', '#1D2436', 0.75); on('multiply', '#FBF3E6', 0.6); }
   else if (id === 'dusk') { on('multiply', '#8E9BD0', 0.55); on('soft-light', '#FF8A5C', 0.3); on('lighten', '#141B38', 0.6); }

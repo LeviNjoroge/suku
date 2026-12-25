@@ -47,13 +47,13 @@ const wt = (e: FxEnv) => (/Variable|Baloo/.test(e.font) ? 800 : 400);
 const fade = (c: Ctx, a: number) => { c.globalAlpha *= clamp(a); };
 const seg = (t: number, a: number, len: number) => clamp((t - a) / len);
 const wide = (e: FxEnv) => e.W > e.H * 1.2;
-const chin = (e: FxEnv) => e.head.y * e.H + e.head.w * e.W * 0.78;
+const chin = (e: FxEnv) => e.head.y * e.H + e.head.w * e.W * 0.86;
 
 /** Draw a w x h design (1080-unit space, origin at its centre) in the free area that suits it best: under the
  *  chin, above the hair, or beside the head in wide frames. When there is little room under the chin the captions
  *  are asked to move down; in very tight close-ups the design takes the bottom edge and captions go to the top. */
 function box(e: FxEnv, w: number, h: number, pref: 'low' | 'top', fn: (c: Ctx) => void, o: { rise?: number } = {}) {
-  const { c, W, H, head } = e, u = U(e), m = 0.055 * Math.min(W, H), cy = e.room?.y ?? 0.74, y0 = Math.max(chin(e) + 0.018 * H, 0.2 * H);
+  const { c, W, H, head } = e, u = U(e), m = 0.055 * Math.min(W, H), cy = e.room?.y ?? 0.74, y0 = Math.max(chin(e) + 0.026 * H, 0.2 * H);
   const topTop = Math.max(m, 0.055 * H), zones: (Rect & { id: string; like: number; cap?: number })[] = [];
   const size = (z: Rect) => Math.max(0.01, Math.min(z.w / (w * u), z.h / (h * u), 1));
   const add = (id: string, x: number, y: number, x1: number, y1: number, like: number, cap?: number) => { if (x1 - x > 1 && y1 - y > 1) zones.push({ id, x, y, w: x1 - x, h: y1 - y, like, cap }); };

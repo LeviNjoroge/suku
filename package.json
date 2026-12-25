@@ -12,6 +12,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --import ./tests/unit/loader.mjs --test tests/unit/*.test.ts",
+    "agents:check": "node claude-agents/check.mjs",
     "setup:billing": "node --experimental-strip-types scripts/setup-billing.mjs"
   },
   "dependencies": {
