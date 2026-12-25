@@ -11,7 +11,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types tests/unit/*.test.ts",
+    "test": "node --experimental-strip-types --import ./tests/unit/loader.mjs --test tests/unit/*.test.ts",
     "setup:billing": "node scripts/setup-billing.mjs"
   },
   "dependencies": {
