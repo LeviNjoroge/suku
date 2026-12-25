@@ -42,7 +42,7 @@ export type Ed = {
   clock: Clock; player: Player | null; store: Store | null; me: Me; sel: Sel; pick: (s: Sel) => void; tab: Tab; go: (t: Tab, open?: boolean) => void;
   strips: Record<string, Strip>; add: (files: File[] | Blob[], o?: { insert?: boolean }) => Promise<void>; missing: string[];
   msgs: Msg[]; say: (m: Omit<Msg, 'id'>) => string; edit: (id: string, m: Partial<Msg>) => void; toast: (s: string) => void; blob: (src: string) => Promise<Blob>;
-  firstCut: (look?: string) => void; transcribe: (src: string) => Promise<void>; words: Record<string, 'working' | 'failed' | undefined>;
+  firstCut: (look?: string) => void; openDoc: (f: File) => Promise<void>; schedule?: () => void; move?: () => void; transcribe: (src: string) => Promise<void>; words: Record<string, 'working' | 'failed' | undefined>;
 };
 export const EdCtx = createContext<Ed | null>(null);
 export const useEd = () => { const e = useContext(EdCtx); if (!e) throw new Error('Editor context is missing'); return e; };

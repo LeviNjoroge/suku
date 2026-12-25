@@ -1,6 +1,6 @@
 """Editor check: sample -> first cut -> effects -> chat -> export -> ffprobe, plus screenshots.
 Run a server first:  npx next dev -p 3101 ;  python3 tests/e2e/editor.py [base-url] [out-dir]"""
-import json, pathlib, subprocess, sys
+import json, pathlib, re, subprocess, sys, time
 from playwright.sync_api import sync_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:3101'
@@ -9,6 +9,9 @@ errors = []
 STATE = "() => { const d = __ed.doc(); return { fx: d.fx.length, clips: d.clips.length, sources: d.sources.length, words: d.words.length, look: d.style.look, dur: d.clips.reduce((n, c) => n + c.b - c.a, 0), aspect: d.aspect, cap: d.style.caption } }"
 
 def watch(page):
+    def socket(ws):  # after the first few seconds of a page, ignore hot reloads caused by other people's saves
+        up, t0 = ws.connect_to_server(), time.time(); up.on_message(lambda m: ws.send(m) if time.time() - t0 < 8 else None); ws.on_message(lambda m: up.send(m))
+    page.route_web_socket(re.compile(r'_next/'), socket)
     page.add_init_script("addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = 'nextjs-portal{display:none!important}'; document.head.append(s) })")  # dev badge covers the tabs
     page.on('pageerror', lambda e: errors.append(f'pageerror: {e}'))
     page.on('console', lambda m: errors.append(f'console: {m.text[:300]}') if m.type == 'error' and 'net::ERR' not in m.text else None)
@@ -42,10 +45,17 @@ with sync_playwright() as p:
     info = json.loads(subprocess.check_output(['ffprobe', '-v', 'error', '-show_streams', '-show_format', '-of', 'json', str(f)])); s = {x['codec_type']: x for x in info['streams']}
     print(f.name, s['video']['codec_name'], s['audio']['codec_name'], s['video']['width'], s['video']['height'], s['video']['r_frame_rate'], info['format']['duration'], 'timeline', want)
     assert (s['video']['codec_name'], s['audio']['codec_name'], s['video']['width'], s['video']['height']) == ('h264', 'aac', 1080, 1920); assert abs(float(info['format']['duration']) - want) < 0.12
+    page.keyboard.press('Escape'); page.get_by_role('tab', name='Media').click()
+    with page.expect_download() as dl: page.get_by_role('button', name='Save project file').click()
+    j = OUT / 'project.suku.json'; dl.value.save_as(j); print('project file', dl.value.suggested_filename, subprocess.run(['node', 'claude-agents/bin/suku-doc.mjs', 'describe', str(j)], capture_output=True, text=True).stdout[:90].replace('\n', ' '))
+    page.get_by_label('Open project file').set_input_files(j); page.get_by_text('Project opened.').wait_for(timeout=20000); assert abs(page.evaluate(STATE)['dur'] - want) < 1e-6
+    for fx in ['back-word', 'slice']:
+        page.goto(f'{BASE}/try?sample=1&fx={fx}', wait_until='domcontentloaded'); page.wait_for_function("() => window.__ed && __ed.p.T >= 3", timeout=60000); page.wait_for_timeout(5000); page.screenshot(path=OUT / f'fx-{fx}.png'); s2 = page.evaluate(STATE); assert (s2['fx'] == 1) if fx == 'back-word' else (s2['cap']['style'] == 'slice'), s2
     page.close()
     ph = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, has_touch=True, is_mobile=True).new_page(); watch(ph)
     ph.goto(f'{BASE}/try?sample=1', wait_until='domcontentloaded'); ph.get_by_role('tab', name='Chat').click(timeout=90000); ph.wait_for_timeout(500); ph.get_by_role('button', name='Make the first cut').click(); ph.wait_for_timeout(1200); ph.screenshot(path=OUT / 'phone-chat.png')
     ph.get_by_role('tab', name='Chat').click(); ph.evaluate('() => __ed.p.seek(3)'); ph.wait_for_timeout(1500); ph.screenshot(path=OUT / 'phone.png'); ph.get_by_role('tab', name='Effects').click(); ph.wait_for_timeout(3000); ph.screenshot(path=OUT / 'phone-effects.png')
+    box = {n: ph.locator(q).bounding_box() for n, q in {'title': '.ed-title', 'export': '.ed-top .ed-b.main'}.items()}; assert box['title']['width'] >= 80 and box['export']['x'] + box['export']['width'] <= 382.5, box
     assert ph.evaluate('() => document.documentElement.scrollWidth') <= 390
     b.close()
 print('errors:', *(sorted(set(errors)) or ['none']), sep='\n  ')

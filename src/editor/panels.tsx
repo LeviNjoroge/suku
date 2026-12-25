@@ -10,6 +10,7 @@ import { LOOKS } from '@/engine/looks';
 import { SOUNDS, renderSound } from '@/engine/sound';
 import { GRADES, parseCommand, type Op } from '@/engine/ops';
 import { FxPreview } from './catalog-preview';
+import { download, fileName } from './export';
 import { Icon, Paid, clockText, post, useClock, useEd } from './ed';
 import { study } from './media';
 import { defaultStyleId, setDefaultStyle, type SavedStyle } from './store';
@@ -157,6 +158,9 @@ export function Captions() {
 }
 
 /* ---- Effects ---- */
+/** The most visual ones lead; the rest keep the catalogue's order. */
+const LEAD = ['back-word', 'studio', 'split-board', 'sticker', 'headline', 'tick-list', 'back-count', 'chat', 'word-wall', 'versus', 'rays', 'bars', 'grid-hall', 'slam', 'corner'];
+const rank = (e: { id: string; layer: string }) => { const i = LEAD.indexOf(e.id); return i >= 0 ? i : e.layer === 'camera' ? 99 : LEAD.length; };
 const Field = ({ d, v, on, list }: { d: ParamDef; v: Param; on: (v: Param) => void; list: { id: string; name: string }[] }) => {
   if (d.type === 'number') return <Range label={d.label} v={Number(v)} min={d.min ?? 0} max={d.max ?? 1} step={(d.max ?? 1) - (d.min ?? 0) > 10 ? 1 : 0.01} on={on} />;
   if (d.type === 'color') return <Color label={d.label} v={String(v)} on={on} />;
@@ -177,7 +181,7 @@ function Inspector({ f }: { f: Fx }) {
 export function Effects() {
   const ed = useEd(), { doc, sel } = ed, [q, setQ] = useState(''), [m, setM] = useState(''), f = sel?.type === 'fx' ? doc.fx.find((x) => x.id === sel.id) : undefined;
   if (f) return <div className="ed-p"><Inspector f={f} /></div>;
-  const s = q.trim().toLowerCase(), list = EFFECTS.filter((e) => (!m || e.moment === m) && (!s || `${e.name} ${e.blurb} ${e.say} ${e.moment}`.toLowerCase().includes(s)));
+  const s = q.trim().toLowerCase(), list = EFFECTS.filter((e) => (!m || e.moment === m) && (!s || `${e.name} ${e.blurb} ${e.say} ${e.moment}`.toLowerCase().includes(s))).sort((a, b) => rank(a) - rank(b));
   return <div className="ed-p"><Head t="Effects"><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search effects" aria-label="Search effects" /></Head>
     <div className="ed-chips scroll"><button aria-pressed={!m} onClick={() => setM('')}>All</button>{MOMENTS.map((x) => <button key={x} aria-pressed={m === x} onClick={() => setM(m === x ? '' : x)}>{x}</button>)}</div>
     {list.length ? <div className="ed-cards">{list.map((e) => <button key={e.id} className="ed-card" title={e.say} onClick={() => { const r = ed.run([{ op: 'add_effect', kind: e.id, at: ed.clock.T }]); const n = r.doc.fx[r.doc.fx.length - 1]; if (r.log.length && n) { ed.pick({ type: 'fx', id: n.id }); if (!ed.clock.playing) ed.player?.seek(ed.clock.T + Math.min(0.6, e.dur / 2)); } else ed.toast(r.errors[0] ?? 'Add a take first.'); }} disabled={!doc.clips.length}><FxPreview kind="effect" id={e.id} /><b>{e.name}{!e.free && <Paid />}</b><small>{e.blurb}</small></button>)}</div> : <p className="ed-dim">Nothing matches "{q}".</p>}</div>;
@@ -198,7 +202,7 @@ export function Sound() {
 
 /* ---- Media ---- */
 export function Media() {
-  const ed = useEd(), { doc } = ed, file = useRef<HTMLInputElement>(null), ins = useRef<HTMLInputElement>(null), inserts = EFFECTS.filter((e) => e.params.some((p) => p.type === 'source'));
+  const ed = useEd(), { doc } = ed, file = useRef<HTMLInputElement>(null), ins = useRef<HTMLInputElement>(null), proj = useRef<HTMLInputElement>(null), inserts = EFFECTS.filter((e) => e.params.some((p) => p.type === 'source'));
   const drop = (id: string) => { const d = ed.getDoc(), clips = d.clips.filter((c) => c.src !== id); ed.set({ ...d, clips, words: d.words.filter((w) => w.src !== id), sources: d.sources.filter((s) => s.id !== id), fx: d.fx.filter((f) => f.src !== id && !Object.values(f.p).includes(id)), sfx: d.sfx.filter((f) => f.src !== id) }); };
   return <div className="ed-p"><Head t="Media" /><div className="ed-acts"><button className="ed-b main" onClick={() => file.current?.click()}><Icon n="plus" s={18} />Add takes</button><button className="ed-b" onClick={() => ins.current?.click()}>Add pictures or cutaways</button></div>
     <input ref={file} type="file" accept="video/*" multiple hidden onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void ed.add(f); }} /><input ref={ins} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void ed.add(f, { insert: true }); }} />
@@ -206,5 +210,9 @@ export function Media() {
     <ul className="ed-media">{doc.sources.map((s) => { const used = doc.clips.some((c) => c.src === s.id), t = ed.strips[s.id]; return <li key={s.id}><span className="ed-th" style={t ? { backgroundImage: `url(${t.url})`, backgroundSize: `${t.n * 100}% 100%`, backgroundPosition: `${t.n > 1 ? (Math.floor(t.n / 3) / (t.n - 1)) * 100 : 0}% 0`, aspectRatio: `${t.w}/${t.h}` } : undefined} /><div><b>{s.name}</b><small>{ed.missing.includes(s.id) ? 'File missing on this device' : s.kind === 'image' ? `Picture, ${s.w} by ${s.h}` : `${clockText(s.dur)}, ${s.w} by ${s.h}`}</small>
       <div className="ed-acts">{s.kind === 'video' && !used && <button className="ed-b sm" onClick={() => { const d = ed.getDoc(); ed.set({ ...d, clips: [...d.clips, { id: uid(), src: s.id, a: 0, b: s.dur }] }); }}>Add to the end</button>}
         {doc.clips.length > 0 && !(used && doc.sources.length === 1) && inserts.length > 0 && <label className="ed-ins"><span className="sr">Show {s.name} at the playhead as</span><select value="" onChange={(e) => { const x = inserts.find((i) => i.id === e.target.value); if (!x) return; const k = x.params.find((p) => p.type === 'source')!.key, r = ed.run([{ op: 'add_effect', kind: x.id, at: ed.clock.T, params: { [k]: s.id } }]), n = r.doc.fx[r.doc.fx.length - 1]; if (n) { ed.pick({ type: 'fx', id: n.id }); ed.go('effects', false); } }}><option value="">Show at the playhead as</option>{inserts.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select></label>}
-        <button className="ed-ib" aria-label={`Remove ${s.name}`} disabled={used && new Set(doc.clips.map((c) => c.src)).size < 2} onClick={() => drop(s.id)}><Icon n="trash" s={18} /></button></div></div></li>; })}</ul></div>;
+        <button className="ed-ib" aria-label={`Remove ${s.name}`} disabled={used && new Set(doc.clips.map((c) => c.src)).size < 2} onClick={() => drop(s.id)}><Icon n="trash" s={18} /></button></div></div></li>; })}</ul>
+    <section className="ed-sec"><h3>Project file</h3><p className="ed-dim">Holds the edit and the transcript, not the footage. Keep your takes to open it on another device.</p><div className="ed-acts">
+      <button className="ed-b" disabled={!doc.sources.length} onClick={() => download(new Blob([JSON.stringify({ ...doc, sources: doc.sources.map(({ path: _, ...s }) => s) })], { type: 'application/json' }), fileName(doc.title, 'suku.json'))}>Save project file</button><button className="ed-b" onClick={() => proj.current?.click()}>Open project file</button>
+      {ed.schedule && <button className="ed-b" onClick={ed.schedule}>Schedule a post</button>}{ed.move && <button className="ed-b" onClick={ed.move}>Move to my account</button>}</div>
+      <input ref={proj} type="file" accept=".json,application/json" hidden aria-label="Open project file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void ed.openDoc(f); }} /></section></div>;
 }

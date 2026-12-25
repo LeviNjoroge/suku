@@ -2,18 +2,13 @@ import { AudioBufferSource, BufferTarget, CanvasSink, CanvasSource, Mp4OutputFor
 import type { Doc } from '@/engine/types';
 import { SIZES } from '@/engine/types';
 import { duration } from '@/engine/timeline';
-import { FONT_LIST } from '@/engine/draw';
 import { needed, renderFrame, usesMask, type MediaFrames } from '@/engine/render';
+import { loadFonts } from './fonts';
 import { Masker } from './mask';
 import { openInput } from './media';
 
 export type Exported = { blob: Blob; ext: 'mp4' | 'webm'; seconds: number };
 export const fileName = (title: string, ext: string) => `${title.normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 60) || 'suku-video'}.${ext}`;
-export async function loadFonts(doc: Doc) {
-  const sample = ('Aa0 ' + doc.words.map((w) => w.text).join('') + doc.fx.map((f) => Object.values(f.p).join('')).join('')).slice(0, 3000);
-  await Promise.allSettled(FONT_LIST.flatMap((f) => [`400 40px "${f}"`, `800 40px "${f}"`, ...(f === 'DM Serif Display' ? [`italic 400 40px "${f}"`] : [])]).map((f) => document.fonts.load(f, sample)));
-}
-
 export async function exportVideo(o: { doc: Doc; blob: (src: string) => Promise<Blob>; mix: () => Promise<{ l: Float32Array; r: Float32Array }>; watermark: boolean; onProgress?: (k: number, note: string) => void; signal?: AbortSignal; fps?: number }): Promise<Exported> {
   const { doc, signal } = o, fps = o.fps ?? 30, D = duration(doc), [W, H] = SIZES[doc.aspect], N = Math.max(1, Math.round(D * fps)), stop = () => { if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError'); };
   if (!D) throw new Error('There is nothing on the timeline yet.');

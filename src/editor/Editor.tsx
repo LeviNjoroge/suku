@@ -7,12 +7,15 @@ import { SIZES, emptyDoc, uid } from '@/engine/types';
 import { duration } from '@/engine/timeline';
 import { applyOps, type Op } from '@/engine/ops';
 import { LOOKS } from '@/engine/looks';
+import { autoEdit } from '@/engine/auto';
+import { fxById } from '@/engine/effects';
+import { CAPTIONS } from '@/engine/captions';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { Mark } from '@/ui/Logo';
-import { Clock, EdCtx, Icon, clockText, guest, post, reduce, useClock, useEd, type Ed, type Me, type Msg, type Sel, type Tab } from './ed';
+import { Clock, EdCtx, Icon, clockText, guest, isSample, post, reduce, useClock, useEd, type Ed, type Me, type Msg, type Sel, type Tab } from './ed';
 import { Player } from './player';
 import { probe, readVoice, strip, type Strip } from './media';
-import { CloudStore, LocalStore, defaultStyleId, moveToAccount, type Saved, type Store } from './store';
+import { CloudStore, LocalStore, defaultStyleId, heal, moveToAccount, type Saved, type Store } from './store';
 import { Timeline, removeSel } from './Timeline';
 import { Captions, Chat, Effects, Looks, Media, Script, Sound } from './panels';
 import { ExportDialog, RecordDialog, ScheduleDialog, StyleDialog } from './dialogs';
@@ -30,7 +33,11 @@ export default function Editor({ mode, projectId }: { mode: 'try' | 'cloud'; pro
   const toast = useCallback((s: string) => { setNote(s); clearTimeout(noteT.current); noteT.current = setTimeout(() => setNote(''), 5000); }, []);
   const set = useCallback((d: Doc, key?: string) => { live.current = d; act({ t: 'set', doc: d, key }); }, []);
   const patch = useCallback((f: (d: Doc) => Doc) => { live.current = f(live.current); act({ t: 'patch', f }); }, []);
-  const run = useCallback((ops: Op[], key?: string) => { const r = applyOps(live.current, ops); if (r.log.length) set(r.doc, key); else if (r.errors.length) toast(r.errors[0]); return { log: r.log, errors: r.errors, doc: r.log.length ? r.doc : live.current }; }, [set, toast]);
+  const free = useRef(true); free.current = me.plan === 'free';
+  const run = useCallback((ops: Op[], key?: string) => {
+    // On Free, a whole draft only uses items that Free can export. The sample is exempt.
+    const r = { doc: live.current, log: [] as string[], errors: [] as string[] };
+    for (const op of ops) { const x = op.op === 'auto_edit' && free.current && !isSample(r.doc) ? { ...autoEdit(r.doc, { look: op.look, freeOnly: true }), errors: [] } : applyOps(r.doc, [op]); r.doc = x.doc; r.log.push(...x.log); r.errors.push(...x.errors); } if (r.log.length) set(r.doc, key); else if (r.errors.length) toast(r.errors[0]); return { log: r.log, errors: r.errors, doc: r.log.length ? r.doc : live.current }; }, [set, toast]);
   const say = useCallback((m: Omit<Msg, 'id'>) => { const i = uid(); setMsgs((x) => [...x, { ...m, id: i }]); return i; }, []);
   const edit = useCallback((i: string, m: Partial<Msg>) => setMsgs((x) => x.map((y) => (y.id === i ? { ...y, ...m } : y))), []);
 
@@ -43,6 +50,21 @@ export default function Editor({ mode, projectId }: { mode: 'try' | 'cloud'; pro
     blobs.current.set(s.id, b); p.addMedia(s.id, s.kind, b, s.w, s.h); strip(b, s.dur, s.w / s.h).then((x) => setStrips((o) => ({ ...o, [s.id]: x }))).catch(() => {});
     if (s.kind === 'video') { const v = voice === undefined ? await readVoice(b, s.dur) : voice; if (v) { await p.mixer.voice(s.id, v); p.remix(); } }
   }, []);
+
+  /** Applies what a link asked for, then shows it. */
+  const flush = useCallback((p: Player) => {
+    const ops = pend.current, last = ops[ops.length - 1]; pend.current = []; const r = run(ops), f = r.doc.fx[r.doc.fx.length - 1];
+    if (last.op === 'add_effect' && f?.kind === last.kind) { setSel({ type: 'fx', id: f.id }); setTab('effects'); p.seek((last.at ?? 0) + f.dur * 0.5); } else { setTab(last.op === 'look' ? 'looks' : 'captions'); p.seek(3); }
+  }, [run]);
+  const openDoc = useCallback(async (f: File) => {
+    try {
+      const j = JSON.parse(await f.text()) as Partial<Doc>, cur = live.current; if (!Array.isArray(j?.sources) || !Array.isArray(j.clips)) throw new Error('shape');
+      const d = heal(j), ok = (id: string) => d.sources.some((s) => s.id === id);
+      d.sources = d.sources.map((s) => ({ ...s, path: cur.sources.find((x) => x.id === s.id)?.path })); d.clips = d.clips.filter((c) => ok(c.src) && c.b > c.a && c.a >= 0); d.words = d.words.filter((w) => ok(w.src)); d.fx = d.fx.filter((x) => ok(x.src) && fxById(x.kind)); d.sfx = d.sfx.filter((x) => ok(x.src));
+      const lost: string[] = []; for (const s of d.sources) { if (blobs.current.has(s.id)) continue; const b = s.id === 'sample' ? await fetch('/media/sample-take.mp4').then((r) => r.blob()) : await store?.blob(id, s).catch(() => null); if (b && player) await attach(player, s, b); else lost.push(s.id); }
+      set(d); setSel(null); setMissing(lost); toast(lost.length ? `Project opened. Add ${lost.length === 1 ? 'its take' : `its ${lost.length} files`} again: ${d.sources.filter((s) => lost.includes(s.id)).map((s) => s.name).join(', ')}.` : 'Project opened.');
+    } catch { toast('That is not a Suku project file.'); }
+  }, [player, store, id, attach, set, toast]);
 
   /* opening a project */
   useEffect(() => {
@@ -61,8 +83,8 @@ export default function Editor({ mode, projectId }: { mode: 'try' | 'cloud'; pro
       const lost: string[] = [];
       for (const s of d.sources) { const b = s.id === 'sample' ? await fetch('/media/sample-take.mp4').then((r) => r.blob()).catch(() => null) : await st.blob(pid, s, (k) => setBusy({ text: `Fetching ${s.name}`, k })).catch(() => null); if (off) return; if (b) { await attach(player, s, b).catch(() => lost.push(s.id)); if (s.id === 'sample' && !s.peaks?.length) { const r = await probe(b); patch((x) => ({ ...x, sources: x.sources.map((y) => (y.id === s.id ? { ...y, peaks: r.peaks } : y)) })); } } else lost.push(s.id); }
       setBusy(null); setMissing(lost); if (lost.length) toast('Some takes are not on this device. Add them again under Media.');
-      if (first) { const e = q.get('effect'), c = q.get('caption'), l = q.get('look'); if (l) pend.current.push({ op: 'look', id: l }); if (c) pend.current.push({ op: 'captions', patch: { style: c, on: true } }); if (e) pend.current.push({ op: 'add_effect', kind: e, at: 1.2 }); }
-      if (pend.current.length && d.clips.length) { run(pend.current); pend.current = []; }
+      if (first) { const e = q.get('effect'), c = q.get('caption'), l = q.get('look'); if (l) pend.current.push({ op: 'look', id: l }); if (c) pend.current.push({ op: 'captions', patch: { style: c, on: true } }); if (e) pend.current.push({ op: 'add_effect', kind: e, at: 3 }); const x = q.get('fx'); if (x && fxById(x)) pend.current.push({ op: 'add_effect', kind: x, at: 3 }); else if (x && CAPTIONS.some((y) => y.id === x)) pend.current.push({ op: 'captions', patch: { style: x, on: true } }); }
+      if (pend.current.length && d.clips.length) flush(player);
     })();
     return () => { off = true; };
   }, [player]); // eslint-disable-line
@@ -95,13 +117,13 @@ export default function Editor({ mode, projectId }: { mode: 'try' | 'cloud'; pro
         if (clip && me.user && me.features.transcribe && r.voice) void transcribe(s.id);
       } catch (e) { toast((e as Error).message); }
     }
-    setBusy(null); if (pend.current.length && live.current.clips.length) { run(pend.current); pend.current = []; }
-  }, [player, store, id, missing, me, attach, set, patch, run, toast, transcribe]);
+    setBusy(null); if (pend.current.length && live.current.clips.length) flush(player);
+  }, [flush, player, store, id, missing, me, attach, set, patch, run, toast, transcribe]);
 
   const firstCut = useCallback((look?: string) => { const l = look ?? (LOOKS.find((x) => x.free && x.id !== 'plain') ?? LOOKS[0])?.id, r = run([{ op: 'auto_edit', ...(l ? { look: l } : {}) }]); say({ role: 'suku', text: r.log.length ? 'Here is a first cut. Play it, then tell me what to change.' : 'I could not make a first cut from this take.', log: r.log, errors: r.errors, after: r.doc }); player?.seek(0); }, [run, say, player]);
   const undo = useCallback(() => act({ t: 'undo' }), []), redo = useCallback(() => act({ t: 'redo' }), []);
   const go = useCallback((t: Tab, open = true) => { setTab(t); if (open) setSheet(true); }, []);
-  const ed: Ed = { id, doc, getDoc: () => live.current, set, run, patch, undo, redo, clock, player, store, me, sel, pick: setSel, tab, go, strips, add, missing, msgs, say, edit, toast, firstCut, transcribe, words, blob: async (s) => { const b = blobs.current.get(s); if (!b) throw new Error('A take in this video is missing. Add it again under Media.'); return b; } };
+  const ed: Ed = { id, doc, getDoc: () => live.current, set, run, patch, undo, redo, clock, player, store, me, sel, pick: setSel, tab, go, strips, add, missing, msgs, say, edit, toast, firstCut, openDoc, schedule: me.user && store?.kind === 'cloud' ? () => setDlg('schedule') : undefined, move: me.user && store?.kind === 'local' && id !== 'sample' ? () => void move() : undefined, transcribe, words, blob: async (s) => { const b = blobs.current.get(s); if (!b) throw new Error('A take in this video is missing. Add it again under Media.'); return b; } };
   const edRef = useRef(ed); edRef.current = ed;
 
   /* keyboard */

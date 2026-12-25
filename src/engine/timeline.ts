@@ -153,7 +153,9 @@ export function alignScript(src: string, text: string, peaks: number[], dur: num
   let acc = 0;
   return toks.map((t) => {
     const a = at((acc / sum) * total + 1e-6); acc += weight(t);
-    const b = at((acc / sum) * total);
-    return { id: uid(), src, a, b: b > a && b - a < 2 ? b : a + 0.3, text: t };
+    // a word never runs across a silence, so the pauses between regions stay visible and can be cut
+    const end = regs.find(([x, y]) => a >= x - 1e-6 && a < y)?.[1] ?? a + 0.3;
+    const b = Math.min(at((acc / sum) * total), end);
+    return { id: uid(), src, a, b: b > a + 0.04 ? b : Math.min(a + 0.12, Math.max(end, a + 0.05)), text: t };
   });
 }

@@ -2,6 +2,7 @@ import type { Doc } from '@/engine/types';
 import { SIZES } from '@/engine/types';
 import { anchor, clipAt, duration, toTimeline } from '@/engine/timeline';
 import { needed, renderFrame, usesMask, type MediaFrames } from '@/engine/render';
+import { loadFonts } from './fonts';
 import { Mixer } from './mixer';
 import { Masker } from './mask';
 
@@ -15,7 +16,9 @@ export class Player implements MediaFrames {
   private pairs = new Map<string, Pair>(); private pics = new Map<string, HTMLImageElement>(); private urls = new Map<string, string>();
   private ac: AudioContext | null = null; private buf: AudioBuffer | null = null; private node: AudioBufferSourceNode | null = null;
   private t0 = 0; private off = 0; private raf = 0; private dirty = true; private live = new Map<string, HTMLVideoElement>(); private mixT: ReturnType<typeof setTimeout> | null = null; private mixN = 0; private stale = 0; private want = new Map<HTMLVideoElement, number>();
-  constructor(public doc: Doc, private cv: HTMLCanvasElement) { this.size(); const loop = () => { this.raf = requestAnimationFrame(loop); this.frameTick(); }; loop(); document.fonts?.ready.then(() => this.touch()); }
+  constructor(public doc: Doc, private cv: HTMLCanvasElement) { this.size(); const loop = () => { this.raf = requestAnimationFrame(loop); this.frameTick(); }; loop(); this.fonts(); }
+  private fontT: ReturnType<typeof setTimeout> | null = null;
+  private fonts() { this.fontT = null; void loadFonts(this.doc).then(() => this.touch()); }
 
   touch() { this.dirty = true; }
   addMedia(id: string, kind: 'video' | 'image', blob: Blob, w: number, h: number) {
@@ -34,7 +37,7 @@ export class Player implements MediaFrames {
     const old = this.doc, sound = old.clips !== d.clips || old.sfx !== d.sfx || old.fx !== d.fx || old.style !== d.style || old.sources.length !== d.sources.length;
     this.doc = d; this.size();
     if (old.clips !== d.clips && old.clips.length && d.clips.length) { const a = anchor(old, this.T), n = toTimeline(d, a.src, a.t); this.move(Math.min(n?.T ?? this.T, duration(d))); }
-    if (sound) this.remix(); this.touch();
+    if (sound) this.remix(); if ((old.words !== d.words || old.fx !== d.fx) && !this.fontT) this.fontT = setTimeout(() => this.fonts(), 300); this.touch();
   }
   private size() { const [W, H] = SIZES[this.doc.aspect], k = Math.min(1, 720 / W); const w = Math.round(W * k), h = Math.round(H * k); if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; } }
   remix(now = false) { if (this.mixT) clearTimeout(this.mixT); this.mixT = setTimeout(() => void this.build(), now ? 0 : 260); }
@@ -101,5 +104,5 @@ export class Player implements MediaFrames {
     c.save(); try { renderFrame(c, this.cv.width, this.cv.height, d, T, this, { watermark: this.watermark }); } catch (e) { console.error(e); } c.restore();
   }
   private settle = -1;
-  close() { cancelAnimationFrame(this.raf); this.pause(); if (this.mixT) clearTimeout(this.mixT); this.urls.forEach((u) => URL.revokeObjectURL(u)); this.pairs.forEach((p) => p.els.forEach((v) => v.removeAttribute('src'))); void this.ac?.close(); this.mixer.close(); this.masker.close(); }
+  close() { cancelAnimationFrame(this.raf); this.pause(); if (this.mixT) clearTimeout(this.mixT); if (this.fontT) clearTimeout(this.fontT); this.urls.forEach((u) => URL.revokeObjectURL(u)); this.pairs.forEach((p) => p.els.forEach((v) => v.removeAttribute('src'))); void this.ac?.close(); this.mixer.close(); this.masker.close(); }
 }
