@@ -8,7 +8,7 @@ import { SOUNDS } from './sound';
 import { captionById } from './captions';
 
 const set = (s: string) => new Set(s.split(' '));
-const STOP = set("a an and are as at be been but by can could did do does down for from get go going got had has have he her here him his how i i'm i've if in into is it it's its just like made make me more my no not now of off on once one or our out over really she so some than that that's the their them then there these they thing things this those to too up us very was we went were what when where which who will with would you your you're about after again all also because before behind don't every first second third two three " +
+const STOP = set("actually basically really honestly literally probably maybe quite able being been contribute contributed a an and are as at be been but by can could did do does down for from get go going got had has have he her here him his how i i'm i've if in into is it it's its just like made make me more my no not now of off on once one or our out over really she so some than that that's the their them then there these they thing things this those to too up us very was we went were what when where which who will with would you your you're about after again all also because before behind don't every first second third two three " +
   'na ya wa la za kwa ni si katika hii hiyo huyu yake yangu yako wangu wako langu lako sana tu kama lakini au pia bado hapa hapo kila mimi wewe yeye sisi nyinyi wao cha vya pa ku kwanza pili tatu hivyo ndio ndiyo basi sasa kisha ili hata zaidi');
 const STRONG = set('never always stop free secret mistake wrong best worst fast faster huge money hate love easy hard broke changed better behind saved instantly nobody everyone truth problem fix proof win lose zero double bure kamwe siri kosa pesa haraka rahisi ngumu bora shida suluhisho ukweli');
 const WARMUP = set('okay ok so right alright well yeah yes hey hi hello now um uh sawa haya basi ehe');
@@ -31,7 +31,11 @@ function sentences(ws: TWord[]): TWord[][] {
 function phrase(ws: Word[], max: number): string {
   let w = ws.map((x) => x.text); const stopAt = w.findIndex((x, i) => i >= 1 && /[,;:.!?…]$/.test(x)); if (stopAt >= 0 && stopAt < max) w = w.slice(0, stopAt + 1);
   while (w.length > 2 && LEAD.has(norm(w[0]))) w = w.slice(1);
-  if (w.length > max) { w = w.slice(0, max); while (w.length > 1 && STOP.has(norm(w[w.length - 1]))) w.pop(); }
+  if (w.length > max) {
+    w = w.slice(0, max); while (w.length > 1 && STOP.has(norm(w[w.length - 1]))) w.pop();
+    // a trailing "was …" or "that is …" without its ending reads as cut off, so stop before the verb
+    const v = w.findIndex((x, i) => i >= 3 && /^(was|is|are|were|has|have|had)$/.test(norm(x))); if (v > 0 && w.length - v <= 2) w = w.slice(0, v);
+  }
   return cap(bare(w.join(' ')));
 }
 /** Of several recordings of the same script, keep the fullest one with the fewest fillers. */
@@ -101,7 +105,7 @@ export function autoEdit(input: Doc, o: { look?: string; freeOnly?: boolean } = 
   // the opening line
   const first = sen.find((s) => s.length >= 3 && !pointAt.has(s)) ?? sen[0];
   if (first && first[0].A < 6) {
-    const w = first.map((x) => x.text); let line = bare(w.join(' ')); if (w.length > 10) { const c = w.findIndex((x, i) => i > 2 && i < 10 && /[,;:]$/.test(x)); line = bare(w.slice(0, c > 0 ? c + 1 : 9).join(' ')); }
+    const w = first.map((x) => x.text); let line = bare(w.join(' ')); if (w.length > 10) { const c = w.findIndex((x, i) => i > 2 && i < 10 && /[,;:]$/.test(x)); line = c > 0 ? bare(w.slice(0, c + 1).join(' ')) : phrase(first, 9); }
     const next = points[0]?.s[0].A ?? Infinity; if (add('headline', 0, Math.min(2.8, Math.max(1.6, endOf(first) + 0.2), next - 0.15), { text: cap(line) })) log.push(`Wrote the opening headline: "${cap(line)}"`);
   }
   let badges = 0;

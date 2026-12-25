@@ -4,11 +4,11 @@ import { defaults, fxById } from '../engine/effects';
 import { FONT_LIST } from '../engine/draw';
 import { renderFrame, type MediaFrames } from '../engine/render';
 import type { Fx } from '../engine/types';
-import { CUT, DUR, cutDoc, secs, wave } from './sample';
+import { CUT, DUR, cutDoc, saidAt, secs, wave } from './sample';
 
 /** The finished sample, drawn by the editor's own renderer. Three moments get an effect. */
 const DOC = (() => {
-  const d = cutDoc(), fx: Fx[] = ([['back-word', 4.35, 2, { text: 'BETTER' }], ['back-word', 13.17, 2.2, { text: 'BEHIND' }], ['back-count', 23.1, 2.4, { value: '70%' }]] as const)
+  const d = cutDoc(), fx: Fx[] = ([['back-word', saidAt('people'), 2.4, { text: 'PEOPLE' }], ['back-count', saidAt('2011'), 2.4, { value: '2011' }], ['back-word', saidAt('cinema'), 2.2, { text: 'CINEMA' }]] as const)
     .flatMap(([kind, t, dur, p], i) => { const def = fxById(kind); return def ? [{ id: `h${i}`, kind, src: 'take', t, dur, p: { ...defaults(def), ...p } }] : []; });
   return { ...d, fx, style: { ...d.style, caption: { ...d.style.caption, y: 0.76, size: 1.12 } } };
 })();
@@ -82,7 +82,7 @@ export function HeroBench() {
       <div className="s-bench">
         <div className="s-bench-read">
           <p className="s-count"><span ref={count} aria-hidden="true">{DUR.toFixed(1)}</span><small aria-hidden="true">s</small><span className="sr">The sample take goes from {secs(DUR)} to {secs(CUT.dur)}.</span></p>
-          <p className="s-bench-note">The sample take is {secs(DUR)} long. Cut the silence and the false start, and {secs(CUT.dur)} is left.</p>
+          <p className="s-bench-note">The sample take is {secs(DUR)} long. Cut the silence and {secs(CUT.dur)} is left.</p>
           <button type="button" className="s-replay" onClick={() => { setRun(run + 1); if (!still.current) setPlaying(true); }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5" /></svg>Replay the cut
           </button>
@@ -96,7 +96,7 @@ export function HeroBench() {
               </span>
             ))}
             <span ref={head} className="s-playhead" />
-            <span className="s-freed" style={{ left: pct(CUT.dur) }}>{secs(DUR - CUT.dur)} gone</span>
+            <span className="s-freed" style={{ left: pct(CUT.dur) }}>−{secs(DUR - CUT.dur)}</span>
           </div>
         </div>
       </div>

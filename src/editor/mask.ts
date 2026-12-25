@@ -14,7 +14,9 @@ export class Masker {
         await load(); if (!window.SelfieSegmentation) throw new Error('mask');
         const s = new window.SelfieSegmentation({ locateFile: (f) => `/vendor/seg/${f}` });
         s.setOptions({ modelSelection: 0, selfieMode: false });
-        s.onResults((r) => { const m = this.out, x = m.getContext('2d')!; m.width = this.small.width; m.height = this.small.height; x.drawImage(r.segmentationMask, 0, 0, m.width, m.height); });
+        s.onResults((r) => { const m = this.out, x = m.getContext('2d', { willReadFrequently: true })!; m.width = this.small.width; m.height = this.small.height; x.drawImage(r.segmentationMask, 0, 0, m.width, m.height);
+          // firm up the edge, so half-certain background does not show as a smudge
+          const d = x.getImageData(0, 0, m.width, m.height); for (let i = 3; i < d.data.length; i += 4) d.data[i] = Math.max(0, Math.min(255, (d.data[i] - 120) * 2.4)); x.putImageData(d, 0, 0); });
         await Promise.race([s.initialize?.(), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 45000))]);
         this.seg = s; return true;
       } catch { this.failed = true; return false; }

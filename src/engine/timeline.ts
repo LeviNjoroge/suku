@@ -92,11 +92,14 @@ export function findRestarts(words: Word[]): Set<string> {
   const w = words.filter((x) => !isFiller(x.text));
   for (let i = 0; i < w.length; i++) {
     if (drop.has(w[i].id)) continue;
-    for (let j = Math.min(i + 12, w.length - 2); j > i + 1; j--) {
+    for (let j = Math.min(i + 8, w.length - 2); j > i + 1; j--) {
       if (w[j].src !== w[i].src || w[j].a - w[i].a > 15) continue;
       let n = 0;
       while (i + n < j && j + n < w.length && norm(w[i + n].text) === norm(w[j + n].text)) n++;
-      const abandoned = !/[.!?…]["')]?$/.test(w[j - 1].text) || /[-–—]$/.test(w[j - 1].text);
+      // People repeat phrases on purpose ("people like you, people like me"). It only counts as a false start
+      // when the speaker broke off mid-phrase: a dash, or a clear pause with no punctuation that closes a thought.
+      const prev = w[j - 1], dash = /(--|[-–—])$/.test(prev.text), closed = /[.!?…;:]["')]?$/.test(prev.text) || (/,$/.test(prev.text) && j - i > 1);
+      const abandoned = dash || (!closed && w[j].a - prev.b >= 0.35);
       if (n >= 2 && abandoned) { for (let k = i; k < j; k++) drop.add(w[k].id); break; }
     }
   }

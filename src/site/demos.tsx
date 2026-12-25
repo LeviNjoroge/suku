@@ -15,7 +15,7 @@ export function GapDemo() {
       <div className="s-mini" role="img" aria-label={`The take closes up into ${clips.length} blocks`}>{clips.map((c) => { const x = at; at += c.b - c.a; return <span key={`${c.a.toFixed(2)}`} style={{ left: `${(x / DUR) * 100}%`, width: `calc(${((c.b - c.a) / DUR) * 100}% - 3px)` }}><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path d={wave(c.a, c.b)} vectorEffect="non-scaling-stroke" /></svg></span>; })}</div>
       <p className="s-big" role="status"><strong>{secs(len)}</strong> left from {secs(DUR)}, in {clips.length} {clips.length === 1 ? 'block' : 'blocks'}</p>
       <label className="s-field">Cut silences longer than <output>{gap.toFixed(2)} seconds</output><input type="range" min={0.1} max={1.6} step={0.05} value={gap} onChange={(e) => setGap(+e.target.value)} /></label>
-      <p className="s-fine">Only silence is cut here. The filler and the false start are left in.</p>
+      <p className="s-fine">Only silence is cut here. Every word stays.</p>
     </div>
   );
 }
@@ -37,7 +37,7 @@ export function SafeDemo() {
   );
 }
 
-const TRY = ['Cut the pauses', 'Remove the fillers', 'Remove the false starts', 'Captions 3 words at a time', 'Move the captions up', 'Highlight 70'];
+const TRY = ['Cut the pauses', 'Captions 3 words at a time', 'Move the captions up', 'Highlight 2011'];
 export function AskDemo() {
   const [doc, setDoc] = useState<Doc>(rawDoc), [log, setLog] = useState<{ q: string; a: string; len: number }[]>([]), [q, setQ] = useState('');
   const send = (s: string) => {

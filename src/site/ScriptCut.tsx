@@ -6,7 +6,7 @@ const RULES = [
   { k: 'pauses', name: 'Close the pauses', note: 'Silence longer than 0.45 seconds goes. A breath stays.' },
   { k: 'fillers', name: 'Drop the filler', note: `“${WORDS.filter((w) => FILLERS.has(w.id)).map((w) => w.text).join(' ')}” is not doing any work.` },
   { k: 'restarts', name: 'Keep the last try', note: `“${WORDS.filter((w) => RESTARTS.has(w.id) && !FILLERS.has(w.id)).map((w) => w.text).join(' ')}” was started, dropped and said again.` },
-] as const;
+].filter((r) => (r.k === 'fillers' ? FILLERS.size : r.k === 'restarts' ? RESTARTS.size : 1)) as { k: 'pauses' | 'fillers' | 'restarts'; name: string; note: string }[];
 const GAPS = new Map(WORDS.map((w, i) => [w.id, w.a - (WORDS[i - 1]?.b ?? 0)]));
 
 export function ScriptCut() {
@@ -23,10 +23,10 @@ export function ScriptCut() {
       </p>
       <div className="s-script-side">
         <p className="s-length" aria-live="polite"><span>{secs(DUR)}</span><svg width="28" height="14" viewBox="0 0 28 14" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-label="becomes" role="img"><path d="M1 7h25M20 1l6 6-6 6" /></svg><strong>{secs(now.dur)}</strong></p>
-        <fieldset><legend>Turn a rule off and watch the length</legend>
+        <fieldset><legend>{RULES.length > 1 ? 'Turn a rule off and watch the length' : 'Switch it off and watch the length'}</legend>
           {RULES.map((r) => <label key={r.k} className="s-rule"><input type="checkbox" checked={on[r.k]} onChange={(e) => setOn({ ...on, [r.k]: e.target.checked })} /><span className="s-switch" aria-hidden="true" /><span><b>{r.name}</b><small>{r.note}</small></span></label>)}
         </fieldset>
-        <p className="s-fine">Nothing is thrown away. In the editor, press a struck word and it comes back.{now.dur !== CUT.dur ? '' : ` This take ends up as ${CUT.clips.length} blocks.`}</p>
+        <p className="s-fine">Nothing is thrown away. Suku also drops lone fillers such as “um” and sentences you start twice; this speaker has none. In the editor, any cut can be put back.{now.dur !== CUT.dur ? '' : ` This take ends up as ${CUT.clips.length} blocks.`}</p>
       </div>
     </div>
   );

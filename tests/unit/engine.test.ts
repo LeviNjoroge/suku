@@ -5,7 +5,7 @@ import * as E from '../../src/engine/index.ts';
 import type { Doc } from '../../src/engine/types.ts';
 import type { Op } from '../../src/engine/ops.ts';
 
-const take = JSON.parse(readFileSync(new URL('../../public/media/sample-take.json', import.meta.url), 'utf8'));
+const take = JSON.parse(readFileSync(new URL('./fixture-take.json', import.meta.url), 'utf8'));
 const make = (): Doc => {
   const d = E.emptyDoc('Test');
   d.sources = [{ id: 's', name: 'take', kind: 'video', dur: take.dur, w: take.w, h: take.h }, { id: 'pic', name: 'pic', kind: 'image', dur: 0, w: 800, h: 600 }];

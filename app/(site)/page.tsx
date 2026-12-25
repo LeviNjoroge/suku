@@ -32,7 +32,7 @@ export default function Home() {
       </div></section>
 
       <section className="s-sec s-take"><div className="s-wrap">
-        <div className="s-top"><h2>First it reads the take, then it cuts</h2><p>This is everything said in the sample, in order. The struck words and the marked silences are what Suku removes from it.</p></div>
+        <div className="s-top"><h2>First it reads the take, then it cuts</h2><p>This is everything said in the sample, in order. The marked silences are what Suku removes from it.</p></div>
         <ScriptCut />
       </div></section>
 

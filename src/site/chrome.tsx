@@ -44,7 +44,7 @@ export function Footer() {
         <div><h2>Account</h2><Link href="/login">Sign in</Link><Link href="/app/settings">Settings</Link></div>
         <div><h2>Legal</h2><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></div>
       </nav>
-      <p className="s-credit">Sample footage: Intel sample-videos, <a href="https://creativecommons.org/licenses/by/4.0/" rel="license noopener">CC BY 4.0</a>, edited. Voice is synthetic.</p>
+      <p className="s-credit">Sample footage: <a href="https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Sam_speaking_English.webm" rel="noopener">“Sam speaking English”</a> by Bogreudell, Wikitongues, <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="license noopener">CC BY-SA 4.0</a>. Cropped, shortened and shown with effects; our edited clips carry the same licence. The speaker does not endorse Suku.</p>
     </div></footer>
   );
 }
