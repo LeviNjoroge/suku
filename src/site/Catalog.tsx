@@ -27,7 +27,7 @@ export function Catalog() {
     <div className="s-cat">
       <div className="s-cat-bar">
         <Tabs label="Catalogue" value={tab} set={(t) => { setTab(t); setMoment(''); }} items={[{ id: 'effect', name: 'Effects', n: EFFECTS.length }, { id: 'caption', name: 'Captions', n: CAPTIONS.length }, { id: 'look', name: 'Looks', n: LOOKS.length }]} />
-        <label className="s-search"><span className="sr">Search the catalogue</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or by what you want" /></label>
+        <label className="s-search"><span className="sr">Search the catalogue</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the catalogue" /></label>
       </div>
       {tab === 'effect' && <div className="s-chips" role="group" aria-label="Filter by moment"><button type="button" aria-pressed={!moment} onClick={() => setMoment('')}>Any moment</button>{MOMENTS.map((m) => <button key={m} type="button" aria-pressed={moment === m} onClick={() => setMoment(moment === m ? '' : m)}>{m}</button>)}</div>}
       <p className="s-found" role="status">{list.length} {list.length === 1 ? 'result' : 'results'}</p>

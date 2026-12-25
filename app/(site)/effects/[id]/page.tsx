@@ -57,7 +57,7 @@ export default async function Detail({ params }: P) {
           {d.kind === 'effect' ? <p>Suku files this under <strong>{d.moment}</strong>. {LAYER[d.layer]} It runs for {d.dur} seconds unless you change it.{d.mask ? ' It needs a clear outline of you, so film against a plain background.' : ''}</p>
             : <p>Captions run for the whole video, so pick the style that suits your voice and leave it alone. Watch one full line on your phone before you decide.</p>}
           <h2>What you can change</h2>
-          {d.params.length ? <dl className="s-params">{d.params.map((p) => <div key={p.key}><dt>{p.label}</dt><dd>{shown(p)}</dd></div>)}</dl> : <p>Only where it starts and how long it lasts.</p>}
+          {d.params.length ? <dl className="s-params">{d.params.map((p) => <div key={p.key}><dt>{p.label.replace(/ \(.*\)$/, "")}</dt><dd>{shown(p)}</dd></div>)}</dl> : <p>Only where it starts and how long it lasts.</p>}
           <p className="s-fine">{d.free ? 'Included in the Free plan.' : 'Included in the Creator and Studio plans.'}</p>
         </div>
       </div></section>

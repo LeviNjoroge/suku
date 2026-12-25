@@ -65,6 +65,7 @@ create table public.subscriptions (
   unique (provider, external_id)
 );
 create index subscriptions_user_time on public.subscriptions (user_id, period_end desc);
+create index subscriptions_plan on public.subscriptions (plan);
 
 create table public.billing_events (
   provider text not null,
