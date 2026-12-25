@@ -13,6 +13,9 @@ export function LazyFx({ kind, id }: { kind: 'effect' | 'caption' | 'look'; id: 
   useEffect(() => { const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); io.disconnect(); } }, { rootMargin: '300px' }); if (ref.current) io.observe(ref.current); return () => io.disconnect(); }, []);
   return <div ref={ref} className="s-lazy">{near && <FxPreview kind={kind} id={id} className="s-fx" />}</div>;
 }
+/** The most visual ones lead; the rest keep the catalogue's order. */
+const LEAD = ['back-word', 'studio', 'split-board', 'sticker', 'headline', 'tick-list', 'back-count', 'chat', 'word-wall', 'versus', 'rays', 'bars', 'grid-hall', 'slam', 'corner'];
+const rank = (id: string) => { const i = LEAD.indexOf(id); return i < 0 ? LEAD.length : i; };
 type Tab = 'effect' | 'caption' | 'look';
 const has = (q: string, ...f: string[]) => { const s = f.join(' ').toLowerCase(); return q.toLowerCase().split(/\s+/).every((w) => s.includes(w)); };
 
@@ -21,7 +24,7 @@ export function Catalog() {
   const list = useMemo(() => {
     if (tab === 'caption') return CAPTIONS.filter((c) => has(dq, c.name, c.note)).map((c) => ({ id: c.id, name: c.name, note: c.note, free: c.free, tag: '' }));
     if (tab === 'look') return LOOKS.filter((l) => has(dq, l.name, l.note)).map((l) => ({ id: l.id, name: l.name, note: l.note, free: l.free, tag: '' }));
-    return EFFECTS.filter((e) => (!moment || e.moment === moment) && has(dq, e.name, e.blurb, e.say, e.moment)).map((e) => ({ id: e.id, name: e.name, note: e.blurb, free: e.free, tag: e.moment }));
+    return EFFECTS.filter((e) => (!moment || e.moment === moment) && has(dq, e.name, e.blurb, e.say, e.moment)).map((e) => ({ id: e.id, name: e.name, note: e.blurb, free: e.free, tag: e.moment })).sort((a, b) => rank(a.id) - rank(b.id));
   }, [tab, dq, moment]);
   return (
     <div className="s-cat">
